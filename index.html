@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BeautyMind AI</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+
+<style>
+
+body{
+background:#070b1a;
+color:white;
+font-family:Arial;
+padding:30px;
+}
+
+.glass{
+background:rgba(255,255,255,0.08);
+border:1px solid rgba(255,255,255,0.1);
+backdrop-filter:blur(10px);
+}
+
+.card{
+transition:0.3s;
+}
+
+.card:hover{
+transform:translateY(-5px);
+}
+
+</style>
+</head>
+
+<body>
+
+<h1 class="text-5xl font-bold text-center mb-10 text-pink-400">
+BeautyMind AI ✨
+</h1>
+
+<div class="max-w-7xl mx-auto">
+
+<div class="glass rounded-3xl p-6 mb-8">
+
+<div id="chatBox" class="h-[500px] overflow-y-auto mb-6 space-y-4">
+
+<div class="glass p-4 rounded-2xl">
+Hello! Ask beauty product questions.
+<br><br>
+
+Examples:
+<br>
+• Best lipstick
+<br>
+• Products under 500
+<br>
+• Top rated moisturizer
+<br>
+• Sunscreen
+</div>
+
+</div>
+
+<div class="flex gap-4">
+
+<input
+id="userInput"
+type="text"
+placeholder="Ask beauty product question..."
+class="flex-1 p-4 rounded-2xl bg-black/30 border border-white/20 outline-none"
+>
+
+<button
+onclick="sendMessage()"
+class="bg-pink-500 px-8 rounded-2xl font-bold"
+>
+Send
+</button>
+
+</div>
+
+</div>
+
+<h2 class="text-3xl font-bold mb-6 text-pink-300">
+Trending Products
+</h2>
+
+<div
+id="productGrid"
+class="grid md:grid-cols-2 lg:grid-cols-3 gap-6"
+></div>
+
+</div>
+
+<script>
+
+let dataset=[];
+
+Papa.parse('nyka_top_brands_cosmetics_product_reviews.csv',{
+
+download:true,
+header:true,
+
+complete:function(results){
+
+console.log(results.data);
+
+dataset=results.data.map(item=>({
+
+title:
+item.product_title ||
+item.product_name ||
+item.name ||
+"Beauty Product",
+
+brand:
+item.brand_name ||
+item.brand ||
+"Beauty Brand",
+
+price:parseFloat(
+item.price ||
+item.selling_price ||
+0
+),
+
+mrp:parseFloat(
+item.mrp ||
+item.original_price ||
+0
+),
+
+rating:parseFloat(
+item.product_rating ||
+item.rating ||
+0
+),
+
+review:
+item.review_text ||
+"",
+
+tags:
+item.product_tags ||
+""
+
+}));
+
+dataset=dataset.filter(item=>item.title);
+
+showTrendingProducts();
+
+}
+
+});
+
+function sendMessage(){
+
+const input=document.getElementById('userInput');
+
+const query=input.value.trim();
+
+if(!query) return;
+
+addUserMessage(query);
+
+input.value='';
+
+setTimeout(()=>{
+processQuery(query);
+},500);
+
+}
+
+function addUserMessage(message){
+
+const chatBox=document.getElementById('chatBox');
+
+const div=document.createElement('div');
+
+div.className='flex justify-end';
+
+div.innerHTML=`
+<div class="bg-pink-500 p-4 rounded-2xl max-w-[70%]">
+${message}
+</div>
+`;
+
+chatBox.appendChild(div);
+
+chatBox.scrollTop=chatBox.scrollHeight;
+
+}
+
+function processQuery(query){
+
+const lower=query.toLowerCase();
+
+let products=[];
+
+if(lower.includes('under')){
+
+const number=query.match(/\d+/);
+
+let budget=500;
+
+if(number){
+budget=parseInt(number[0]);
+}
+
+products=dataset
+.filter(p=>p.price<=budget)
+.sort((a,b)=>b.rating-a.rating)
+.slice(0,6);
+
+showResults(products,`Best Products Under ₹${budget}`);
+
+return;
+}
+
+if(lower.includes('top') || lower.includes('best')){
+
+products=dataset
+.sort((a,b)=>b.rating-a.rating)
+.slice(0,6);
+
+showResults(products,'Top Rated Products');
+
+return;
+}
+
+products=dataset.filter(p=>{
+
+return(
+
+p.title.toLowerCase().includes(lower) ||
+p.brand.toLowerCase().includes(lower) ||
+p.review.toLowerCase().includes(lower) ||
+p.tags.toLowerCase().includes(lower)
+
+);
+
+}).slice(0,6);
+
+showResults(products,`Search Results For "${query}"`);
+
+}
+
+function showResults(products,heading){
+
+const chatBox=document.getElementById('chatBox');
+
+const div=document.createElement('div');
+
+div.className='flex justify-start';
+
+let html=`
+
+<div class="glass p-6 rounded-3xl w-full">
+
+<h2 class="text-3xl font-bold text-pink-300 mb-6">
+${heading}
+</h2>
+
+<div class="grid md:grid-cols-2 gap-4">
+`;
+
+if(products.length===0){
+
+html+=`
+<div class="text-gray-300 text-xl">
+No products found.
+</div>
+`;
+
+}
+
+products.forEach(product=>{
+
+const discount=product.mrp>0
+?Math.round(((product.mrp-product.price)/product.mrp)*100)
+:0;
+
+html+=`
+
+<div class="glass rounded-2xl p-5 card">
+
+<div class="text-2xl font-bold mb-3 text-pink-300">
+${product.title}
+</div>
+
+<div class="mb-2">
+Brand: ${product.brand}
+</div>
+
+<div class="mb-2">
+⭐ Rating: ${product.rating}
+</div>
+
+<div class="mb-2">
+💰 Price: ₹${product.price}
+</div>
+
+<div class="mb-2">
+🏷️ MRP: ₹${product.mrp}
+</div>
+
+<div class="mb-2 text-green-400">
+🔥 ${discount}% OFF
+</div>
+
+</div>
+`;
+
+});
+
+html+='</div></div>';
+
+div.innerHTML=html;
+
+chatBox.appendChild(div);
+
+chatBox.scrollTop=chatBox.scrollHeight;
+
+showProductCards(products);
+
+}
+
+function showTrendingProducts(){
+
+const trending=dataset
+.sort((a,b)=>b.rating-a.rating)
+.slice(0,6);
+
+showProductCards(trending);
+
+}
+
+function showProductCards(products){
+
+const grid=document.getElementById('productGrid');
+
+grid.innerHTML='';
+
+products.forEach(product=>{
+
+const card=document.createElement('div');
+
+card.className='glass rounded-3xl p-6 card';
+
+card.innerHTML=`
+
+<div class="text-5xl mb-4">
+💄
+</div>
+
+<div class="text-2xl font-bold mb-3 text-pink-300">
+${product.title}
+</div>
+
+<div class="mb-2">
+${product.brand}
+</div>
+
+<div class="mb-2">
+⭐ ${product.rating}
+</div>
+
+<div class="mb-2">
+₹${product.price}
+</div>
+
+`;
+
+grid.appendChild(card);
+
+});
+
+}
+
+document.getElementById('userInput').addEventListener('keypress',function(e){
+
+if(e.key==='Enter'){
+sendMessage();
+}
+
+});
+
+</script>
+
+</body>
+</html>
